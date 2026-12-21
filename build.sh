@@ -20,9 +20,9 @@ $CROSS_PREFIX-objdump --source --demangle --disassemble --reloc --wide $SHELL_FO
 
 # (3) 【新增】编译 opensbi
 if [ ! -d "$SHELL_FOLDER/output/opensbi" ]; then mkdir $SHELL_FOLDER/output/opensbi; fi
-cd $SHELL_FOLDER/opensbi-0.9
+cd $SHELL_FOLDER/opensbi-1.2
 make CROSS_COMPILE=$CROSS_PREFIX- PLATFORM=quard_star
-cp -r $SHELL_FOLDER/opensbi-0.9/build/platform/quard_star/firmware/*.bin $SHELL_FOLDER/output/opensbi/
+cp -r $SHELL_FOLDER/opensbi-1.2/build/platform/quard_star/firmware/*.bin $SHELL_FOLDER/output/opensbi/
 
 # (3.5) 【新增】编译设备树
 if [ ! -d "$SHELL_FOLDER/output/opensbi" ]; then mkdir $SHELL_FOLDER/output/opensbi; fi
@@ -37,6 +37,7 @@ dd of=fw.bin bs=1k count=32k if=/dev/zero
 dd of=fw.bin bs=1k conv=notrunc seek=0 if=$SHELL_FOLDER/output/lowlevelboot/lowlevel_fw.bin
 dd of=fw.bin bs=1k conv=notrunc seek=512 if=$SHELL_FOLDER/output/opensbi/quard_star_sbi.dtb
 dd of=fw.bin bs=1k conv=notrunc seek=2K if=$SHELL_FOLDER/output/opensbi/fw_jump.bin
+dd of=fw.bin bs=1k conv=notrunc seek=4K if=$SHELL_FOLDER/build/Image
 
 
 cd $SHELL_FOLDER
