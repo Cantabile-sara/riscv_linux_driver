@@ -11,3 +11,15 @@ __pycache__/
 *.lst
 *.zip
 *.tar.*
+
+# v0.2.1 新增：第三方源码与构建产物
+linux-6.18.3/
+busybox-1.36.1/
+初始固件/
+build/
+output/
+defconfig-reference/
+*.cpio.gz
+*.bak
+qemu-10.2.0/build-riscv64-softmmu/
+qemu-10.2.0/roms/*/

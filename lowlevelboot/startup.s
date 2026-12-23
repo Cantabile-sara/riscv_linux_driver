@@ -28,35 +28,44 @@ _start:
     /* ① 把 OpenSBI 从 Flash 搬到 DDR */
     /* [0x20200000:0x20400000] --> [0x80000000:0x80200000] */
     li   a0, 0x202
-    slli a0, a0, 20       /* a0 = 0x20200000  （0x202 << 20）*/
+    slli a0, a0, 20       /* a0 = 0x20200000 */
     li   a1, 0x800
-    slli a1, a1, 20       /* a1 = 0x80000000  */
+    slli a1, a1, 20       /* a1 = 0x80000000 */
     li   a2, 0x802
-    slli a2, a2, 20       /* a2 = 0x80200000  */
-    load_data a0,a1,a2    /* 搬 2MB 的 OpenSBI（预留空间，实际 fw_jump 约 74KB）*/
-
-    /* ② 把 DTB 从 Flash 搬到 DDR */
-    /* [0x20080000:0x20100000] --> [0x82200000:0x82280000] */
-    li   a0, 0x2008
-    slli a0, a0, 16       /* a0 = 0x20080000  （注意这里是 <<16，不是 <<20）*/
-    li   a1, 0x822
-    slli a1, a1, 20       /* a1 = 0x82200000  */
-    li   a2, 0x8228
-    slli a2, a2, 16       /* a2 = 0x82280000  （<<16）*/
+    slli a2, a2, 20       /* a2 = 0x80200000 */
     load_data a0,a1,a2
 
-    /* ③ 判断是不是 core0 */
-    csrr a0, mhartid      /* 读机器模式的 hart id 到 a0 */
+    /* ② 把 DTB 从 Flash 搬到 DDR（挪到 0x84000000，避开大内核覆盖）*/
+    /* [0x20080000:0x20100000] --> [0x84000000:0x84080000] */
+    li   a0, 0x2008
+    slli a0, a0, 16       /* a0 = 0x20080000 */
+    li   a1, 0x840
+    slli a1, a1, 20       /* a1 = 0x84000000  ← 改 */
+    li   a2, 0x8408
+    slli a2, a2, 16       /* a2 = 0x84080000  ← 改 */
+    load_data a0,a1,a2
+
+    /* ③ 新增：把 Linux Image 从 Flash 搬到 DDR */
+    /* [0x20400000:...] --> [0x80200000:0x81c1c400] */
+    li   a0, 0x204
+    slli a0, a0, 20       /* a0 = 0x20400000 (Flash 中 Image 源地址) */
+    li   a1, 0x802
+    slli a1, a1, 20       /* a1 = 0x80200000 (DDR 内核入口) */
+    li   a2, 0x81C1F600    /* a2 = 搬运终点（第 0 步算出的值）*/
+    load_data a0,a1,a2
+
+    /* ④ 判断是不是 core0 */
+    csrr a0, mhartid
     li   t0, 0x0
-    beq  a0, t0, _no_wait /* 是 core0 就直接往下走 */
-    loop 0x1000           /* 不是 core0：先延时，让 core0 搬完 */
+    beq  a0, t0, _no_wait
+    loop 0x1000
 
 _no_wait:
-    /* ④ 设置 SBI 启动参数并跳转 */
-    li   a1, 0x822
-    slli a1, a1, 20       /* a1 = 0x82200000 = DTB 在 DDR 中的地址 */
+    /* ⑤ 设置 SBI 启动参数并跳转 */
+    li   a1, 0x840
+    slli a1, a1, 20       /* a1 = 0x84000000 = DTB 新地址  ← 改 */
     li   t0, 0x800
     slli t0, t0, 20       /* t0 = 0x80000000 = OpenSBI 入口 */
-    jr   t0               /* 跳！此时 a0=hartid，a1=DTB 地址 */
+    jr   t0               /* 跳！a0=hartid, a1=DTB地址 */
 
     .end
