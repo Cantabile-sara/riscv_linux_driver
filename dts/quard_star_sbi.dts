@@ -181,7 +181,7 @@
             reg = <0x0 0x10002000 0x0 0x100>;
             compatible = "ns16550a";
         };
-        plic@c000000 {
+        plic0:plic@c000000 {
             phandle = <0x11>;
             riscv,ndev = <0x35>;
             reg = <0x0 0xc000000 0x0 0x210000>;
@@ -197,4 +197,37 @@
             compatible = "riscv,clint0";
         };
     };
+        pci@30000000 {
+        compatible = "pci-host-ecam-generic";
+        device_type = "pci";
+        #address-cells = <3>;
+        #size-cells = <2>;
+        #interrupt-cells = <1>;
+        reg = <0x0 0x30000000 0x0 0x10000000>;  /* ECAM */
+        bus-range = <0x0 0xff>;
+
+        ranges =
+            <0x01000000 0x0 0x0        0x0 0x03000000 0x0 0x00010000>,  /* PIO */
+            <0x02000000 0x0 0x40000000 0x0 0x40000000 0x0 0x40000000>; /* MMIO */
+        interrupt-map-mask = <0x1800 0x0 0x0 0x7>;
+        interrupt-map = <
+            0x0000 0 0 1 &plic0 32
+            0x0000 0 0 2 &plic0 33
+            0x0000 0 0 3 &plic0 34
+            0x0000 0 0 4 &plic0 35
+            0x0800 0 0 1 &plic0 33
+            0x0800 0 0 2 &plic0 34
+            0x0800 0 0 3 &plic0 35
+            0x0800 0 0 4 &plic0 32
+            0x1000 0 0 1 &plic0 34
+            0x1000 0 0 2 &plic0 35
+            0x1000 0 0 3 &plic0 32
+            0x1000 0 0 4 &plic0 33
+            0x1800 0 0 1 &plic0 35
+            0x1800 0 0 2 &plic0 32
+            0x1800 0 0 3 &plic0 33
+            0x1800 0 0 4 &plic0 34
+        >;
+    };
+
 };

@@ -1,0 +1,34 @@
+#!/bin/sh
+
+[ -n "$interface" ] || exit 1
+
+case "$1" in
+deconfig)
+    ip addr flush dev "$interface" 2>/dev/null || true
+    ip link set "$interface" up
+    ;;
+
+bound|renew)
+    ip addr flush dev "$interface" 2>/dev/null || true
+    ip addr add "$ip/${mask:-24}" dev "$interface"
+    ip link set "$interface" up
+
+    if [ -n "$router" ]; then
+        ip route del default 2>/dev/null || true
+        for gw in $router; do
+            ip route add default via "$gw" dev "$interface"
+            break
+        done
+    fi
+
+    if [ -n "$dns" ]; then
+        mkdir -p /etc
+        : > /etc/resolv.conf
+        for ns in $dns; do
+            echo "nameserver $ns" >> /etc/resolv.conf
+        done
+    fi
+    ;;
+esac
+
+exit 0

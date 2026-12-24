@@ -1,0 +1,1 @@
+savedcmd_quard_star_dma_drv.ko := riscv64-linux-gnu-ld -r -melf64lriscv -z noexecstack --build-id=sha1  -T /home/dyx/quard_star/linux-6.18.3/scripts/module.lds -o quard_star_dma_drv.ko quard_star_dma_drv.o quard_star_dma_drv.mod.o .module-common.o
