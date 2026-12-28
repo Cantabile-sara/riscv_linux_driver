@@ -6,6 +6,9 @@
 #include <linux/netdevice.h>
 #include <linux/skbuff.h>
 #include <linux/io.h>
+#include <linux/ethtool.h>
+#include <linux/string.h>
+
 
 #include "quard_star_net.h"
 
@@ -541,6 +544,29 @@ static void qsnet_get_stats64(struct net_device *ndev,
 	*stats = priv->stats;
 }
 
+static void qsnet_get_drvinfo(struct net_device *ndev,
+                              struct ethtool_drvinfo *info)
+{
+	struct qsnet_priv *priv = netdev_priv(ndev);
+
+	strscpy(info->driver, DRV_NAME, sizeof(info->driver));
+	strscpy(info->version, "0.3", sizeof(info->version));
+	strscpy(info->bus_info, pci_name(priv->pdev), sizeof(info->bus_info));
+}
+
+static u32 qsnet_get_link(struct net_device *ndev)
+{
+	struct qsnet_priv *priv = netdev_priv(ndev);
+
+	return (qsnet_readl(priv, QSNET_REG_STATUS) & QSNET_STATUS_LINK_UP) ? 1 : 0;
+}
+
+static const struct ethtool_ops qsnet_ethtool_ops = {
+	.get_drvinfo = qsnet_get_drvinfo,
+	.get_link    = qsnet_get_link,
+};
+
+
 static const struct net_device_ops qsnet_netdev_ops = {
 	.ndo_open = qsnet_open,
 	.ndo_stop = qsnet_stop,
@@ -701,7 +727,8 @@ static int qsnet_probe(struct pci_dev *pdev, const struct pci_device_id *id)
 
 	// 设置网络设备操作和 MTU/特性
 	ndev->netdev_ops = &qsnet_netdev_ops;
-	ndev->min_mtu = ETH_MIN_MTU;
+	ndev->ethtool_ops = &qsnet_ethtool_ops;
+        ndev->min_mtu = ETH_MIN_MTU;
 	ndev->max_mtu = QSNET_MAX_FRAME - ETH_HLEN;
 	ndev->features &= ~(NETIF_F_HW_CSUM | NETIF_F_SG | NETIF_F_TSO);
 	/* 给这个网卡注册一个 NAPI 上下文，并指定 NAPI poll 函数是 qsnet_poll() */
