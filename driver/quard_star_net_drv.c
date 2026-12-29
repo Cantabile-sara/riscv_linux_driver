@@ -38,6 +38,7 @@ struct qsnet_priv {
 	u32 rx_cons;	// 下一个要检查/处理的 descriptor 
 
 	struct rtnl_link_stats64 stats;
+        u64 ring_full;	/* TX ring 满，暂停发送队列的次数 */
 };
 
 static inline u32 qsnet_readl(struct qsnet_priv *priv, u32 reg)
@@ -363,7 +364,8 @@ static netdev_tx_t qsnet_start_xmit(struct sk_buff *skb,
 	next = (priv->tx_prod + 1) & QSNET_RING_MASK;
 	if (next == (priv->tx_cons & QSNET_RING_MASK)) {
 		// 告诉 Linux 网络栈暂时不要再往这张网卡驱动发送新的 skb，即暂停发送队列
-		netif_stop_queue(ndev);
+		priv->ring_full++;
+                netif_stop_queue(ndev);
 		spin_unlock_irqrestore(&priv->lock, flags);
 		return NETDEV_TX_BUSY;
 	}
@@ -544,6 +546,31 @@ static void qsnet_get_stats64(struct net_device *ndev,
 	*stats = priv->stats;
 }
 
+enum {
+	QSNET_STAT_TX_PACKETS,
+	QSNET_STAT_TX_BYTES,
+	QSNET_STAT_TX_DROPPED,
+	QSNET_STAT_TX_ERRORS,
+	QSNET_STAT_RX_PACKETS,
+	QSNET_STAT_RX_BYTES,
+	QSNET_STAT_RX_DROPPED,
+	QSNET_STAT_RX_ERRORS,
+	QSNET_STAT_TX_RING_FULL,
+	QSNET_NUM_STATS,
+};
+
+static const char qsnet_stat_strings[][ETH_GSTRING_LEN] = {
+	[QSNET_STAT_TX_PACKETS]   = "tx_packets",
+	[QSNET_STAT_TX_BYTES]     = "tx_bytes",
+	[QSNET_STAT_TX_DROPPED]   = "tx_dropped",
+	[QSNET_STAT_TX_ERRORS]    = "tx_errors",
+	[QSNET_STAT_RX_PACKETS]   = "rx_packets",
+	[QSNET_STAT_RX_BYTES]     = "rx_bytes",
+	[QSNET_STAT_RX_DROPPED]   = "rx_dropped",
+	[QSNET_STAT_RX_ERRORS]    = "rx_errors",
+	[QSNET_STAT_TX_RING_FULL] = "tx_ring_full",
+};
+
 static void qsnet_get_drvinfo(struct net_device *ndev,
                               struct ethtool_drvinfo *info)
 {
@@ -552,6 +579,8 @@ static void qsnet_get_drvinfo(struct net_device *ndev,
 	strscpy(info->driver, DRV_NAME, sizeof(info->driver));
 	strscpy(info->version, "0.3", sizeof(info->version));
 	strscpy(info->bus_info, pci_name(priv->pdev), sizeof(info->bus_info));
+	info->n_stats = QSNET_NUM_STATS;
+
 }
 
 static u32 qsnet_get_link(struct net_device *ndev)
@@ -561,9 +590,43 @@ static u32 qsnet_get_link(struct net_device *ndev)
 	return (qsnet_readl(priv, QSNET_REG_STATUS) & QSNET_STATUS_LINK_UP) ? 1 : 0;
 }
 
+static int qsnet_get_sset_count(struct net_device *ndev, int sset)
+{
+	if (sset == ETH_SS_STATS)
+		return QSNET_NUM_STATS;
+	return 0;
+}
+
+static void qsnet_get_strings(struct net_device *ndev, u32 sset, u8 *data)
+{
+	if (sset != ETH_SS_STATS)
+		return;
+	memcpy(data, qsnet_stat_strings, sizeof(qsnet_stat_strings));
+}
+
+static void qsnet_get_ethtool_stats(struct net_device *ndev,
+				    struct ethtool_stats *stats, u64 *data)
+{
+	struct qsnet_priv *priv = netdev_priv(ndev);
+	struct rtnl_link_stats64 *s = &priv->stats;
+
+	data[QSNET_STAT_TX_PACKETS]   = s->tx_packets;
+	data[QSNET_STAT_TX_BYTES]     = s->tx_bytes;
+	data[QSNET_STAT_TX_DROPPED]   = s->tx_dropped;
+	data[QSNET_STAT_TX_ERRORS]    = s->tx_errors;
+	data[QSNET_STAT_RX_PACKETS]   = s->rx_packets;
+	data[QSNET_STAT_RX_BYTES]     = s->rx_bytes;
+	data[QSNET_STAT_RX_DROPPED]   = s->rx_dropped;
+	data[QSNET_STAT_RX_ERRORS]    = s->rx_errors;
+	data[QSNET_STAT_TX_RING_FULL] = priv->ring_full;
+}
+
 static const struct ethtool_ops qsnet_ethtool_ops = {
 	.get_drvinfo = qsnet_get_drvinfo,
 	.get_link    = qsnet_get_link,
+	.get_sset_count    = qsnet_get_sset_count,
+	.get_strings       = qsnet_get_strings,
+	.get_ethtool_stats = qsnet_get_ethtool_stats,
 };
 
 
