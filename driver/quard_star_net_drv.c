@@ -7,6 +7,7 @@
 #include <linux/skbuff.h>
 #include <linux/io.h>
 #include <linux/ethtool.h>
+#include <linux/device.h>
 #include <linux/string.h>
 
 
@@ -629,6 +630,20 @@ static const struct ethtool_ops qsnet_ethtool_ops = {
 	.get_ethtool_stats = qsnet_get_ethtool_stats,
 };
 
+static ssize_t ring_size_show(struct device *dev,
+                              struct device_attribute *attr, char *buf)
+{
+	return sysfs_emit(buf, "%d\n", QSNET_RING_SIZE);
+}
+
+static ssize_t queue_count_show(struct device *dev,
+                                struct device_attribute *attr, char *buf)
+{
+	return sysfs_emit(buf, "%d\n", 1);
+}
+
+static DEVICE_ATTR_RO(ring_size);
+static DEVICE_ATTR_RO(queue_count);
 
 static const struct net_device_ops qsnet_netdev_ops = {
 	.ndo_open = qsnet_open,
@@ -802,10 +817,21 @@ static int qsnet_probe(struct pci_dev *pdev, const struct pci_device_id *id)
 	if (err)
 		goto err_del_napi;
 
+	err = device_create_file(&ndev->dev, &dev_attr_ring_size);
+	if (err)
+		goto err_unregister_netdev;
+	err = device_create_file(&ndev->dev, &dev_attr_queue_count);
+	if (err)
+		goto err_remove_ring_size;
+
 	dev_info(&pdev->dev, "registered %s, mac=%pM\n",
 		 ndev->name, ndev->dev_addr);
 	return 0;
 
+err_remove_ring_size:
+	device_remove_file(&ndev->dev, &dev_attr_ring_size);
+err_unregister_netdev:
+	unregister_netdev(ndev);
 err_del_napi:
 	netif_napi_del(&priv->napi);
 	goto err_free_rx_ring;
@@ -839,7 +865,9 @@ static void qsnet_remove(struct pci_dev *pdev)
 		return;
 
 	priv = netdev_priv(ndev);
-	unregister_netdev(ndev);
+	device_remove_file(&ndev->dev, &dev_attr_queue_count);
+	device_remove_file(&ndev->dev, &dev_attr_ring_size);
+        unregister_netdev(ndev);
 	netif_napi_del(&priv->napi);
 
 	dma_free_coherent(&pdev->dev,
