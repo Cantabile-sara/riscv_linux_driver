@@ -1,0 +1,1 @@
+savedcmd_my_test_dev.ko := riscv64-linux-gnu-ld -r -melf64lriscv -z noexecstack --build-id=sha1  -T /home/dyx/quard_star/linux-6.18.3/scripts/module.lds -o my_test_dev.ko my_test_dev.o my_test_dev.mod.o .module-common.o
